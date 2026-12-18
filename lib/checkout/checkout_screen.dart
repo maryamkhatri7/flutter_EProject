@@ -17,9 +17,9 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
 
-  final Color green = const Color(0xFF84976F);
-  final Color darkGreen = const Color(0xFF40543A);
-  final Color cream = const Color(0xFFF8F8F1);
+  final Color green = const Color(0xFF78945B);
+  final Color darkGreen = Color(0xFF3e563b);
+  final Color cream = const Color(0xFFF3F5EA);
 
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
@@ -27,6 +27,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final addressController = TextEditingController();
 
   String paymentMethod = "Cash on Delivery";
+  final couponController = TextEditingController();
+  bool couponApplied = false;
+  String couponMessage = "";
+
+  double getDiscount() {
+    return couponApplied ? getSubtotal() * 0.10 : 0;
+  }
 
   double getSubtotal() {
     double total = 0;
@@ -43,7 +50,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   double getTotal() {
-    return getSubtotal() + getShipping();
+    return getSubtotal() + getShipping() - getDiscount();
   }
 
   String price(double value) {
@@ -75,6 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     phoneController.dispose();
     cityController.dispose();
     addressController.dispose();
+    couponController.dispose();
     super.dispose();
   }
 
@@ -93,6 +101,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       return;
     }
+
+    final String orderId = "BSH${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}";
 
     showDialog(
       context: context,
@@ -139,6 +149,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 textAlign: TextAlign.center,
               ),
 
+              const SizedBox(height: 14),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0F3E9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      "ORDER ID: $orderId",
+                      style: TextStyle(
+                        color: darkGreen,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text("Total: Rs. ${price(getTotal())}"),
+                    Text("Payment: $paymentMethod"),
+                    Text("Date: ${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}"),
+                  ],
+                ),
+              ),
+
               const SizedBox(height: 20),
 
               SizedBox(
@@ -162,6 +199,87 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         );
       },
+    );
+  }
+
+  void applyCoupon() {
+    String code = couponController.text.trim().toUpperCase();
+
+    setState(() {
+      if (code == "BABY10") {
+        couponApplied = true;
+        couponMessage = "10% discount applied!";
+      } else {
+        couponApplied = false;
+        couponMessage = "Invalid coupon code. Try BABY10.";
+      }
+    });
+  }
+
+  Widget couponSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Have a coupon?",
+          style: TextStyle(
+            color: darkGreen,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: couponController,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  hintText: "Enter code (e.g. BABY10)",
+                  filled: true,
+                  fillColor: cream,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 13,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              height: 48,
+              child: ElevatedButton(
+                onPressed: applyCoupon,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: green,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text("APPLY"),
+              ),
+            ),
+          ],
+        ),
+        if (couponMessage.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            couponMessage,
+            style: TextStyle(
+              color: couponApplied ? darkGreen : Colors.redAccent,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -494,6 +612,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
 
+          const SizedBox(height: 4),
+
+          couponSection(),
+
           const Divider(height: 25),
 
           summaryRow("Subtotal", getSubtotal()),
@@ -501,6 +623,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           const SizedBox(height: 12),
 
           summaryRow("Shipping", getShipping()),
+
+          if (couponApplied) ...[
+            const SizedBox(height: 12),
+            summaryRow("Coupon discount (10%)", -getDiscount()),
+          ],
 
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 15),
@@ -623,28 +750,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         backgroundColor: cream,
 
         appBar: AppBar(
-          backgroundColor: cream,
+          backgroundColor: darkGreen,
           elevation: 0,
-          centerTitle: true,
-
+          centerTitle: false,
+          toolbarHeight: 72,
           leading: IconButton(
             onPressed: goCart,
-
-            icon: Icon(
-              Icons.arrow_back_ios_new,
-              color: green,
-              size: 19,
-            ),
+            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 19),
           ),
-
-          title: Text(
-            "CHECKOUT",
-            style: TextStyle(
-              color: darkGreen,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
-            ),
+          title: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.local_mall_outlined, color: Colors.white, size: 21),
+              ),
+              const SizedBox(width: 11),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text("CHECKOUT", style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+                  SizedBox(height: 3),
+                  Text("A few details to complete your order", style: TextStyle(color: Color(0xFFDCE8CF), fontSize: 11)),
+                ],
+              ),
+            ],
           ),
         ),
 

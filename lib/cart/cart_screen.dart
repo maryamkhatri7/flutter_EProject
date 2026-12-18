@@ -12,9 +12,9 @@ class CartScreen extends StatefulWidget {
 
 class _CartScreenState extends State<CartScreen> {
 
-  final Color green = const Color(0xFF84976F);
-  final Color darkGreen = const Color(0xFF40543A);
-  final Color cream = const Color(0xFFF8F8F1);
+  final Color green = const Color(0xFF78945B);
+  final Color darkGreen = const Color(0xFF344A2C);
+  final Color cream = const Color(0xFFF3F5EA);
 
   List<Map<String, dynamic>> cart = [
     {
@@ -123,27 +123,36 @@ class _CartScreenState extends State<CartScreen> {
         backgroundColor: cream,
 
         appBar: AppBar(
-          backgroundColor: cream,
+          backgroundColor: darkGreen,
           elevation: 0,
-          centerTitle: true,
-
+          centerTitle: false,
+          toolbarHeight: 72,
           leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back_ios_new,
-              color: green,
-              size: 19,
-            ),
+            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 19),
             onPressed: goHome,
           ),
-
-          title: Text(
-            "YOUR CART",
-            style: TextStyle(
-              color: darkGreen,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.2,
-            ),
+          title: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.shopping_basket_outlined, color: Colors.white, size: 21),
+              ),
+              const SizedBox(width: 11),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text("YOUR CART", style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+                  SizedBox(height: 3),
+                  Text("Little essentials, ready to go", style: TextStyle(color: Color(0xFFDCE8CF), fontSize: 11)),
+                ],
+              ),
+            ],
           ),
         ),
 
@@ -347,7 +356,8 @@ class _CartScreenState extends State<CartScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 15, 20, 18),
 
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: const Color(0xFFFAFCF6),
+                  border: Border.all(color: const Color(0xFFE1E9D8)),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),
