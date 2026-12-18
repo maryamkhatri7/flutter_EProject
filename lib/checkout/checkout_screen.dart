@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import '../cart/cart_screen.dart';
 import '../home.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -54,6 +55,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => const Home(),
+      ),
+      (route) => false,
+    );
+  }
+    void goCart() {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const CartScreen(),
       ),
       (route) => false,
     );
@@ -303,40 +313,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
           paymentOption(
             "Online Payment",
-            "Demo payment option",
+            "Pre-payment option",
             Icons.credit_card_outlined,
           ),
 
           const SizedBox(height: 15),
 
-          Container(
-            padding: const EdgeInsets.all(12),
-
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F6ED),
-              borderRadius: BorderRadius.circular(10),
-            ),
-
-            child: Row(
-              children: [
-
-                Icon(
-                  Icons.lock_outline,
-                  color: green,
-                  size: 18,
-                ),
-
-                const SizedBox(width: 9),
-
-                const Expanded(
-                  child: Text(
-                    "Your delivery information is used for this demo checkout.",
-                    style: TextStyle(fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -562,7 +544,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 backgroundColor: green,
                 foregroundColor: Colors.white,
                 elevation: 0,
-
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -647,7 +628,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           centerTitle: true,
 
           leading: IconButton(
-            onPressed: goHome,
+            onPressed: goCart,
 
             icon: Icon(
               Icons.arrow_back_ios_new,
