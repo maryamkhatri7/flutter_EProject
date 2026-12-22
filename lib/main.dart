@@ -2,6 +2,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'auth_gate.dart';
 import 'firebase_options.dart';
 import 'admin_exports.dart';
 import 'theme/app_theme.dart';
@@ -27,7 +28,7 @@ class MainApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: ' BabyShopHub Admin',
       theme: AppTheme.lightTheme,
-      home: const AdminDashboard(),
+      home: const AuthGate(),
     );
   }
 }

@@ -1,5 +1,8 @@
 
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../services/firestore_service.dart';
 
 class ActivityScreen extends StatefulWidget {
   const ActivityScreen({super.key});
@@ -9,67 +12,12 @@ class ActivityScreen extends StatefulWidget {
 }
 
 class _ActivityScreenState extends State<ActivityScreen> {
+  final FirestoreService _service = FirestoreService();
+
   final TextEditingController searchController =
       TextEditingController();
 
   String selectedCategory = 'All';
-
-  final List<Map<String, dynamic>> activities = [
-    {
-      'title': 'Admin logged in',
-      'description': 'Admin accessed the dashboard.',
-      'category': 'Authentication',
-      'date': '18 Dec 2026',
-      'time': '10:30 AM',
-      'icon': Icons.login,
-      'color': Colors.green,
-    },
-    {
-      'title': 'New product added',
-      'description': 'A new product was added to inventory.',
-      'category': 'Inventory',
-      'date': '18 Dec 2026',
-      'time': '10:15 AM',
-      'icon': Icons.add_box,
-      'color': Colors.blue,
-    },
-    {
-      'title': 'Inventory updated',
-      'description': 'Product stock information was updated.',
-      'category': 'Inventory',
-      'date': '18 Dec 2026',
-      'time': '09:45 AM',
-      'icon': Icons.inventory,
-      'color': Colors.purple,
-    },
-    {
-      'title': 'Support ticket reviewed',
-      'description': 'A customer support ticket was reviewed.',
-      'category': 'Support',
-      'date': '17 Dec 2026',
-      'time': '04:20 PM',
-      'icon': Icons.support_agent,
-      'color': Colors.orange,
-    },
-    {
-      'title': 'Customer feedback checked',
-      'description': 'Customer feedback was viewed.',
-      'category': 'Feedback',
-      'date': '17 Dec 2026',
-      'time': '02:10 PM',
-      'icon': Icons.rate_review,
-      'color': Colors.teal,
-    },
-    {
-      'title': 'Admin settings updated',
-      'description': 'Notification preferences were changed.',
-      'category': 'Settings',
-      'date': '16 Dec 2026',
-      'time': '11:45 AM',
-      'icon': Icons.settings,
-      'color': Colors.indigo,
-    },
-  ];
 
   @override
   void dispose() {
@@ -77,28 +25,63 @@ class _ActivityScreenState extends State<ActivityScreen> {
     super.dispose();
   }
 
-  List<Map<String, dynamic>> get filteredActivities {
-    return activities.where((activity) {
-      final query = searchController.text.toLowerCase();
+  // Format Firestore timestamp
+  String formatDate(dynamic value) {
+    if (value is Timestamp) {
+      final date = value.toDate();
 
-      final matchesSearch =
-          activity['title'].toString().toLowerCase().contains(query) ||
-          activity['description']
-              .toString()
-              .toLowerCase()
-              .contains(query);
+      final day = date.day.toString().padLeft(2, '0');
+      final month = date.month.toString().padLeft(2, '0');
+      final year = date.year;
 
-      final matchesCategory = selectedCategory == 'All' ||
-          activity['category'] == selectedCategory;
+      final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+      final minute = date.minute.toString().padLeft(2, '0');
+      final period = date.hour >= 12 ? 'PM' : 'AM';
 
-      return matchesSearch && matchesCategory;
-    }).toList();
+      return '$day/$month/$year • $hour:$minute $period';
+    }
+
+    return 'Date unavailable';
+  }
+
+  // Category colors
+  Color categoryColor(String category) {
+    switch (category) {
+      case 'Inventory':
+        return Colors.blue;
+      case 'Support':
+        return Colors.orange;
+      case 'Feedback':
+        return Colors.teal;
+      case 'Authentication':
+        return Colors.green;
+      case 'Settings':
+        return Colors.indigo;
+      default:
+        return Colors.purple;
+    }
+  }
+
+  // Category icons
+  IconData categoryIcon(String category) {
+    switch (category) {
+      case 'Inventory':
+        return Icons.inventory;
+      case 'Support':
+        return Icons.support_agent;
+      case 'Feedback':
+        return Icons.rate_review;
+      case 'Authentication':
+        return Icons.login;
+      case 'Settings':
+        return Icons.settings;
+      default:
+        return Icons.history;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final displayedActivities = filteredActivities;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Activity Logs'),
@@ -106,240 +89,288 @@ class _ActivityScreenState extends State<ActivityScreen> {
         foregroundColor: Colors.white,
       ),
 
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Activity Overview',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+      body: StreamBuilder<List<Map<String, dynamic>>>(
+        stream: _service.streamActivities(),
 
-          const SizedBox(height: 6),
-
-          const Text(
-            'Monitor recent activities in BabyShopHub Admin Panel.',
-            style: TextStyle(color: Colors.grey),
-          ),
-
-          const SizedBox(height: 20),
-
-          _overviewCard(
-            'Total Activities',
-            activities.length.toString(),
-            Icons.history,
-            Colors.purple,
-          ),
-
-          const SizedBox(height: 24),
-
-          const Text(
-            'Search Activities',
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          TextField(
-            controller: searchController,
-            onChanged: (value) {
-              setState(() {});
-            },
-            decoration: InputDecoration(
-              hintText: 'Search activity...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  searchController.clear();
-                  setState(() {});
-                },
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          DropdownButtonFormField<String>(
-            value: selectedCategory,
-            decoration: const InputDecoration(
-              labelText: 'Filter by Category',
-              prefixIcon: Icon(Icons.filter_list),
-            ),
-            items: const [
-              DropdownMenuItem(
-                value: 'All',
-                child: Text('All Activities'),
-              ),
-              DropdownMenuItem(
-                value: 'Authentication',
-                child: Text('Authentication'),
-              ),
-              DropdownMenuItem(
-                value: 'Inventory',
-                child: Text('Inventory'),
-              ),
-              DropdownMenuItem(
-                value: 'Support',
-                child: Text('Support'),
-              ),
-              DropdownMenuItem(
-                value: 'Feedback',
-                child: Text('Feedback'),
-              ),
-              DropdownMenuItem(
-                value: 'Settings',
-                child: Text('Settings'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() {
-                  selectedCategory = value;
-                });
-              }
-            },
-          ),
-
-          const SizedBox(height: 25),
-
-          Text(
-            'Recent Activities (${displayedActivities.length})',
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          if (displayedActivities.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(30),
-              child: Center(
-                child: Text('No activities found.'),
-              ),
-            ),
-
-          ...displayedActivities.map((activity) {
-            final color = activity['color'] as Color;
-
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(14),
-
-                leading: CircleAvatar(
-                  backgroundColor: color.withValues(alpha: 0.12),
-                  child: Icon(
-                    activity['icon'] as IconData,
-                    color: color,
-                  ),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Could not load activity logs:\n${snapshot.error}',
+                  textAlign: TextAlign.center,
                 ),
-
-                title: Text(
-                  activity['title'] as String,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 5),
-
-                    Text(activity['description'] as String),
-
-                    const SizedBox(height: 7),
-
-                    Text(
-                      '${activity['date']} • ${activity['time']}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                    ),
-
-                    const SizedBox(height: 7),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        activity['category'] as String,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                isThreeLine: true,
               ),
             );
-          }),
-        ],
-      ),
-    );
-  }
+          }
 
-  Widget _overviewCard(
-    String title,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 25,
-              backgroundColor: color.withValues(alpha: 0.12),
-              child: Icon(icon, color: color, size: 27),
-            ),
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
 
-            const SizedBox(width: 15),
+          final activities = snapshot.data ?? [];
 
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                    ),
+          final query = searchController.text.toLowerCase();
+
+          final filteredActivities = activities.where((activity) {
+            final title =
+                (activity['title'] ?? '').toString().toLowerCase();
+
+            final description =
+                (activity['description'] ?? '')
+                    .toString()
+                    .toLowerCase();
+
+            final matchesSearch =
+                title.contains(query) || description.contains(query);
+
+            final matchesCategory = selectedCategory == 'All' ||
+                activity['category'] == selectedCategory;
+
+            return matchesSearch && matchesCategory;
+          }).toList();
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text(
+                'Activity Overview',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 25,
+                        backgroundColor: Color(0xFFEDE7F6),
+                        child: Icon(
+                          Icons.history,
+                          color: Color(0xFF6750A4),
+                          size: 27,
+                        ),
+                      ),
+
+                      const SizedBox(width: 15),
+
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activities.length.toString(),
+                            style: const TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Text(
+                            'Total Activities',
+                            style: TextStyle(color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  Text(
-                    title,
-                    style: const TextStyle(color: Colors.grey),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              const Text(
+                'Search Activities',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              TextField(
+                controller: searchController,
+                onChanged: (value) {
+                  setState(() {});
+                },
+                decoration: InputDecoration(
+                  hintText: 'Search activities...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      searchController.clear();
+                      setState(() {});
+                    },
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              DropdownButtonFormField<String>(
+                initialValue: selectedCategory,
+                decoration: const InputDecoration(
+                  labelText: 'Filter by Category',
+                  prefixIcon: Icon(Icons.filter_list),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'All',
+                    child: Text('All Activities'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Authentication',
+                    child: Text('Authentication'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Inventory',
+                    child: Text('Inventory'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Support',
+                    child: Text('Support'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Feedback',
+                    child: Text('Feedback'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Settings',
+                    child: Text('Settings'),
                   ),
                 ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      selectedCategory = value;
+                    });
+                  }
+                },
               ),
-            ),
-          ],
-        ),
+
+              const SizedBox(height: 24),
+
+              Text(
+                'Recent Activities (${filteredActivities.length})',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              if (filteredActivities.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Center(
+                    child: Text(
+                      'No activities found in Firebase.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+
+              ...filteredActivities.map((activity) {
+                final category =
+                    activity['category']?.toString() ?? 'Other';
+
+                final color = categoryColor(category);
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(14),
+
+                    leading: CircleAvatar(
+                      backgroundColor: color.withValues(alpha: 0.12),
+                      child: Icon(
+                        categoryIcon(category),
+                        color: color,
+                      ),
+                    ),
+
+                    title: Text(
+                      activity['title']?.toString() ??
+                          'Untitled Activity',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 5),
+
+                        Text(
+                          activity['description']?.toString() ??
+                              'No description',
+                        ),
+
+                        const SizedBox(height: 7),
+
+                        Text(
+                          'By: ${activity['actor'] ?? 'Admin'}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                          ),
+                        ),
+
+                        const SizedBox(height: 5),
+
+                        Text(
+                          formatDate(activity['createdAt']),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey,
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            category,
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    isThreeLine: true,
+                  ),
+                );
+              }),
+            ],
+          );
+        },
       ),
     );
   }

@@ -1,5 +1,7 @@
+export 'screens/admin/login_screen.dart';
 export 'screens/admin/admin_dashboard.dart';
 export 'screens/admin/inventory_screen.dart';
+export 'screens/admin/categories_screen.dart';
 export 'screens/admin/support_screen.dart';
 export 'screens/admin/tickets_screen.dart';
 export 'screens/admin/feedback_screen.dart';

@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../services/auth_service.dart';
 import 'inventory_screen.dart';
 import 'support_screen.dart';
 import 'tickets_screen.dart';
@@ -9,6 +10,7 @@ import 'analytics_screen.dart';
 import 'reports_screen.dart';
 import 'activity_screen.dart';
 import 'admin_settings.dart';
+import 'categories_screen.dart';
 
 class AdminDashboard extends StatelessWidget {
   const AdminDashboard({super.key});
@@ -31,7 +33,6 @@ class AdminDashboard extends StatelessWidget {
     IconData icon,
     String title,
   ) {
-    final dashboard = const AdminDashboard();
 
     return ListTile(
       leading: Icon(icon, color: primary),
@@ -44,6 +45,10 @@ class AdminDashboard extends StatelessWidget {
         } else if (title == 'Inventory') {
           Navigator.push(context, MaterialPageRoute(
             builder: (_) => const InventoryScreen(),
+          ));
+        } else if (title == 'Categories') {
+          Navigator.push(context, MaterialPageRoute(
+            builder: (context) => const CategoriesScreen(),
           ));
         } else if (title == 'Customer Support') {
           Navigator.push(context, MaterialPageRoute(
@@ -83,12 +88,19 @@ class AdminDashboard extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('BabyShopHub Admin'),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: Icon(Icons.notifications_none),
-          ),
-        ],
+        actions: [
+  IconButton(
+    tooltip: 'Logout',
+    icon: const Icon(Icons.logout),
+    onPressed: () async {
+      await AuthService().signOut();
+    },
+  ),
+  const Padding(
+    padding: EdgeInsets.only(right: 16),
+    child: Icon(Icons.notifications_none),
+  ),
+],
       ),
 
       drawer: Drawer(
@@ -129,6 +141,7 @@ class AdminDashboard extends StatelessWidget {
 
             _menuItem(context, Icons.dashboard, 'Dashboard'),
             _menuItem(context, Icons.inventory_2, 'Inventory'),
+            _menuItem(context, Icons.category, 'Categories'),
             _menuItem(context, Icons.support_agent, 'Customer Support'),
             _menuItem(context, Icons.confirmation_number, 'Tickets'),
             _menuItem(context, Icons.reviews, 'Feedback'),

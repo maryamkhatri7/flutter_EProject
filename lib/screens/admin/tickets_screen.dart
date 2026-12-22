@@ -1,5 +1,8 @@
 
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../services/firestore_service.dart';
 
 class TicketsScreen extends StatefulWidget {
   const TicketsScreen({super.key});
@@ -9,49 +12,10 @@ class TicketsScreen extends StatefulWidget {
 }
 
 class _TicketsScreenState extends State<TicketsScreen> {
-  final TextEditingController searchController =
-      TextEditingController();
+  final FirestoreService _service = FirestoreService();
+  final TextEditingController searchController = TextEditingController();
 
   String selectedFilter = 'All';
-
-  final List<Map<String, dynamic>> tickets = [
-    {
-      'id': 'TKT-001',
-      'name': 'Ali Ahmed',
-      'email': 'ali@gmail.com',
-      'subject': 'Order not delivered',
-      'message': 'My order has not arrived yet. Please check my order.',
-      'status': 'Pending',
-      'date': '17 Dec 2026',
-    },
-    {
-      'id': 'TKT-002',
-      'name': 'Sara Khan',
-      'email': 'sara@gmail.com',
-      'subject': 'Payment issue',
-      'message': 'My payment was deducted but order is not confirmed.',
-      'status': 'Resolved',
-      'date': '16 Dec 2026',
-    },
-    {
-      'id': 'TKT-003',
-      'name': 'Ahmed Raza',
-      'email': 'ahmed@gmail.com',
-      'subject': 'Product replacement',
-      'message': 'I received a damaged product. I need a replacement.',
-      'status': 'In Progress',
-      'date': '15 Dec 2026',
-    },
-    {
-      'id': 'TKT-004',
-      'name': 'Ayesha Malik',
-      'email': 'ayesha@gmail.com',
-      'subject': 'Wrong product received',
-      'message': 'I received a different product from my order.',
-      'status': 'Pending',
-      'date': '14 Dec 2026',
-    },
-  ];
 
   @override
   void dispose() {
@@ -59,6 +23,153 @@ class _TicketsScreenState extends State<TicketsScreen> {
     super.dispose();
   }
 
+  // ADD NEW TICKET
+  Future<void> addTicket() async {
+    final nameController = TextEditingController();
+    final emailController = TextEditingController();
+    final subjectController = TextEditingController();
+    final messageController = TextEditingController();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Add Support Ticket'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Customer Name',
+                    prefixIcon: Icon(Icons.person),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Customer Email',
+                    prefixIcon: Icon(Icons.email),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: subjectController,
+                  decoration: const InputDecoration(
+                    labelText: 'Subject',
+                    prefixIcon: Icon(Icons.subject),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: messageController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Customer Message',
+                    alignLabelWithHint: true,
+                    prefixIcon: Icon(Icons.message),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final name = nameController.text.trim();
+                final email = emailController.text.trim();
+                final subject = subjectController.text.trim();
+                final message = messageController.text.trim();
+
+                if (name.isEmpty ||
+                    !email.contains('@') ||
+                    subject.isEmpty ||
+                    message.isEmpty) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please complete all fields correctly.'),
+                    ),
+                  );
+                  return;
+                }
+
+                try {
+                  await _service.addTicket(
+                    name: name,
+                    email: email,
+                    subject: subject,
+                    message: message,
+                  );
+
+                  if (!mounted || !dialogContext.mounted) return;
+
+                  Navigator.pop(dialogContext);
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Ticket saved to Firebase.'),
+                    ),
+                  );
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text('Could not save ticket: $error'),
+                    ),
+                  );
+                }
+              },
+              child: const Text('Save Ticket'),
+            ),
+          ],
+        );
+      },
+    );
+
+    nameController.dispose();
+    emailController.dispose();
+    subjectController.dispose();
+    messageController.dispose();
+  }
+
+  // UPDATE TICKET STATUS
+  Future<void> updateStatus(
+    String ticketId,
+    String status,
+  ) async {
+    try {
+      await _service.updateTicketStatus(
+        ticketId: ticketId,
+        status: status,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Ticket status updated to $status.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not update ticket: $error'),
+        ),
+      );
+    }
+  }
+
+  // STATUS COLORS
   Color getStatusColor(String status) {
     switch (status) {
       case 'Resolved':
@@ -70,71 +181,54 @@ class _TicketsScreenState extends State<TicketsScreen> {
     }
   }
 
-  List<Map<String, dynamic>> get filteredTickets {
-    return tickets.where((ticket) {
-      final query = searchController.text.toLowerCase();
+  // FORMAT FIRESTORE DATE
+  String formatDate(dynamic value) {
+    if (value is Timestamp) {
+      final date = value.toDate();
+      return '${date.day}/${date.month}/${date.year}';
+    }
 
-      final matchesSearch =
-          ticket['name'].toString().toLowerCase().contains(query) ||
-          ticket['id'].toString().toLowerCase().contains(query) ||
-          ticket['subject'].toString().toLowerCase().contains(query);
-
-      final matchesFilter = selectedFilter == 'All' ||
-          ticket['status'] == selectedFilter;
-
-      return matchesSearch && matchesFilter;
-    }).toList();
+    return 'Recently created';
   }
 
-  void updateStatus(int index, String status) {
-    setState(() {
-      final ticket = filteredTickets[index];
-      final originalIndex = tickets.indexOf(ticket);
-
-      tickets[originalIndex]['status'] = status;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Ticket status updated to $status'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
+  // VIEW TICKET DETAILS
   void showTicketDetails(Map<String, dynamic> ticket) {
+    final status = ticket['status']?.toString() ?? 'Pending';
+
     showDialog(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(ticket['id']),
+          title: const Text('Ticket Details'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Customer: ${ticket['name']}'),
+                Text('Ticket ID: ${ticket['id']}'),
+                const SizedBox(height: 10),
+                Text('Customer: ${ticket['name'] ?? 'Unknown'}'),
                 const SizedBox(height: 8),
-                Text('Email: ${ticket['email']}'),
+                Text('Email: ${ticket['email'] ?? 'Not provided'}'),
                 const SizedBox(height: 8),
-                Text('Subject: ${ticket['subject']}'),
+                Text('Subject: ${ticket['subject'] ?? 'No subject'}'),
                 const SizedBox(height: 8),
-                Text('Date: ${ticket['date']}'),
-                const SizedBox(height: 15),
+                Text('Date: ${formatDate(ticket['createdAt'])}'),
+                const SizedBox(height: 16),
                 const Text(
-                  'Customer Message:',
+                  'Customer Message',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 5),
-                Text(ticket['message']),
-                const SizedBox(height: 15),
+                Text(ticket['message'] ?? 'No message'),
+                const SizedBox(height: 16),
                 Row(
                   children: [
                     const Text('Status: '),
                     Text(
-                      ticket['status'],
+                      status,
                       style: TextStyle(
-                        color: getStatusColor(ticket['status']),
+                        color: getStatusColor(status),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -156,20 +250,6 @@ class _TicketsScreenState extends State<TicketsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pending = tickets
-        .where((t) => t['status'] == 'Pending')
-        .length;
-
-    final inProgress = tickets
-        .where((t) => t['status'] == 'In Progress')
-        .length;
-
-    final resolved = tickets
-        .where((t) => t['status'] == 'Resolved')
-        .length;
-
-    final displayedTickets = filteredTickets;
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tickets Management'),
@@ -177,262 +257,339 @@ class _TicketsScreenState extends State<TicketsScreen> {
         foregroundColor: Colors.white,
       ),
 
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Support Overview',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: addTicket,
+        backgroundColor: const Color(0xFF6750A4),
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Add Ticket'),
+      ),
 
-          const SizedBox(height: 16),
-
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _statCard(
-                'Total Tickets',
-                tickets.length.toString(),
-                Colors.purple,
-              ),
-              _statCard(
-                'Pending',
-                pending.toString(),
-                Colors.orange,
-              ),
-              _statCard(
-                'In Progress',
-                inProgress.toString(),
-                Colors.blue,
-              ),
-              _statCard(
-                'Resolved',
-                resolved.toString(),
-                Colors.green,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 25),
-
-          const Text(
-            'All Support Tickets',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          TextField(
-            controller: searchController,
-            onChanged: (value) {
-              setState(() {});
-            },
-            decoration: InputDecoration(
-              hintText: 'Search by customer, ID or subject',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  searchController.clear();
-                  setState(() {});
-                },
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          DropdownButtonFormField<String>(
-            value: selectedFilter,
-            decoration: const InputDecoration(
-              labelText: 'Filter Tickets',
-              prefixIcon: Icon(Icons.filter_list),
-            ),
-            items: const [
-              DropdownMenuItem(
-                value: 'All',
-                child: Text('All Tickets'),
-              ),
-              DropdownMenuItem(
-                value: 'Pending',
-                child: Text('Pending'),
-              ),
-              DropdownMenuItem(
-                value: 'In Progress',
-                child: Text('In Progress'),
-              ),
-              DropdownMenuItem(
-                value: 'Resolved',
-                child: Text('Resolved'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() {
-                  selectedFilter = value;
-                });
-              }
-            },
-          ),
-
-          const SizedBox(height: 16),
-
-          if (displayedTickets.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(30),
-              child: Center(
-                child: Text('No tickets found.'),
-              ),
-            ),
-
-          ...displayedTickets.asMap().entries.map((entry) {
-            final index = entry.key;
-            final ticket = entry.value;
-            final status = ticket['status'] as String;
-
-            return Card(
-              margin: const EdgeInsets.only(bottom: 14),
+      body: StreamBuilder<List<Map<String, dynamic>>>(
+        stream: _service.streamTickets(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
               child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const CircleAvatar(
-                          backgroundColor: Color(0xFFEDE7F6),
-                          child: Icon(
-                            Icons.person,
-                            color: Color(0xFF6750A4),
-                          ),
-                        ),
-
-                        const SizedBox(width: 10),
-
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                ticket['name'],
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              Text(
-                                ticket['id'],
-                                style: const TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        Chip(
-                          label: Text(
-                            status,
-                            style: TextStyle(
-                              color: getStatusColor(status),
-                              fontSize: 11,
-                            ),
-                          ),
-                          backgroundColor: getStatusColor(status)
-                              .withValues(alpha: 0.12),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    Text(
-                      ticket['subject'],
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-
-                    const SizedBox(height: 5),
-
-                    Text(
-                      ticket['date'],
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                      ),
-                    ),
-
-                    const Divider(height: 24),
-
-                    Row(
-                      children: [
-                        TextButton.icon(
-                          onPressed: () {
-                            showTicketDetails(ticket);
-                          },
-                          icon: const Icon(Icons.visibility),
-                          label: const Text('View Details'),
-                        ),
-
-                        const Spacer(),
-
-                        PopupMenuButton<String>(
-                          tooltip: 'Update Status',
-                          onSelected: (value) {
-                            updateStatus(index, value);
-                          },
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'Pending',
-                              child: Text('Pending'),
-                            ),
-                            PopupMenuItem(
-                              value: 'In Progress',
-                              child: Text('In Progress'),
-                            ),
-                            PopupMenuItem(
-                              value: 'Resolved',
-                              child: Text('Resolved'),
-                            ),
-                          ],
-                          child: const Row(
-                            children: [
-                              Text(
-                                'Update',
-                                style: TextStyle(
-                                  color: Color(0xFF6750A4),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Icon(
-                                Icons.arrow_drop_down,
-                                color: Color(0xFF6750A4),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Could not load tickets:\n${snapshot.error}',
+                  textAlign: TextAlign.center,
                 ),
               ),
             );
-          }),
-        ],
+          }
+
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          final tickets = snapshot.data ?? [];
+
+          final pending = tickets
+              .where((ticket) => ticket['status'] == 'Pending')
+              .length;
+
+          final inProgress = tickets
+              .where((ticket) => ticket['status'] == 'In Progress')
+              .length;
+
+          final resolved = tickets
+              .where((ticket) => ticket['status'] == 'Resolved')
+              .length;
+
+          final query = searchController.text.toLowerCase();
+
+          final filteredTickets = tickets.where((ticket) {
+            final name = (ticket['name'] ?? '').toString().toLowerCase();
+            final subject =
+                (ticket['subject'] ?? '').toString().toLowerCase();
+            final id = (ticket['id'] ?? '').toString().toLowerCase();
+
+            final matchesSearch = name.contains(query) ||
+                subject.contains(query) ||
+                id.contains(query);
+
+            final matchesFilter = selectedFilter == 'All' ||
+                ticket['status'] == selectedFilter;
+
+            return matchesSearch && matchesFilter;
+          }).toList();
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text(
+                'Support Overview',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _statCard(
+                    'Total Tickets',
+                    tickets.length.toString(),
+                    Colors.purple,
+                  ),
+                  _statCard(
+                    'Pending',
+                    pending.toString(),
+                    Colors.orange,
+                  ),
+                  _statCard(
+                    'In Progress',
+                    inProgress.toString(),
+                    Colors.blue,
+                  ),
+                  _statCard(
+                    'Resolved',
+                    resolved.toString(),
+                    Colors.green,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 25),
+
+              const Text(
+                'All Support Tickets',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              TextField(
+                controller: searchController,
+                onChanged: (value) {
+                  setState(() {});
+                },
+                decoration: InputDecoration(
+                  hintText: 'Search by customer, ID or subject',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      searchController.clear();
+                      setState(() {});
+                    },
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              DropdownButtonFormField<String>(
+                initialValue: selectedFilter,
+                decoration: const InputDecoration(
+                  labelText: 'Filter Tickets',
+                  prefixIcon: Icon(Icons.filter_list),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'All',
+                    child: Text('All Tickets'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Pending',
+                    child: Text('Pending'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'In Progress',
+                    child: Text('In Progress'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'Resolved',
+                    child: Text('Resolved'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      selectedFilter = value;
+                    });
+                  }
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+              Text(
+                'Tickets (${filteredTickets.length})',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              if (filteredTickets.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Center(
+                    child: Text('No tickets found in Firebase.'),
+                  ),
+                ),
+
+              ...filteredTickets.map((ticket) {
+                final status =
+                    ticket['status']?.toString() ?? 'Pending';
+
+                final ticketId = ticket['id'].toString();
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const CircleAvatar(
+                              backgroundColor: Color(0xFFEDE7F6),
+                              child: Icon(
+                                Icons.person,
+                                color: Color(0xFF6750A4),
+                              ),
+                            ),
+
+                            const SizedBox(width: 10),
+
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ticket['name']?.toString() ?? 'Unknown',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  Text(
+                                    'ID: ${ticketId.substring(0, ticketId.length > 8 ? 8 : ticketId.length)}',
+                                    style: const TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            Chip(
+                              label: Text(
+                                status,
+                                style: TextStyle(
+                                  color: getStatusColor(status),
+                                  fontSize: 11,
+                                ),
+                              ),
+                              backgroundColor:
+                                  getStatusColor(status).withValues(
+                                alpha: 0.12,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        Text(
+                          ticket['subject']?.toString() ?? 'No subject',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
+                          ),
+                        ),
+
+                        const SizedBox(height: 5),
+
+                        Text(
+                          formatDate(ticket['createdAt']),
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 12,
+                          ),
+                        ),
+
+                        const Divider(height: 24),
+
+                        Row(
+                          children: [
+                            TextButton.icon(
+                              onPressed: () => showTicketDetails(ticket),
+                              icon: const Icon(Icons.visibility),
+                              label: const Text('Details'),
+                            ),
+
+                            const Spacer(),
+
+                            PopupMenuButton<String>(
+                              tooltip: 'Update Status',
+                              onSelected: (value) {
+                                updateStatus(ticketId, value);
+                              },
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(
+                                  value: 'Pending',
+                                  child: Text('Pending'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'In Progress',
+                                  child: Text('In Progress'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'Resolved',
+                                  child: Text('Resolved'),
+                                ),
+                              ],
+                              child: const Row(
+                                children: [
+                                  Text(
+                                    'Update Status',
+                                    style: TextStyle(
+                                      color: Color(0xFF6750A4),
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.arrow_drop_down,
+                                    color: Color(0xFF6750A4),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+
+              const SizedBox(height: 75),
+            ],
+          );
+        },
       ),
     );
   }
